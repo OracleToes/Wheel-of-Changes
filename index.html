@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Fractal Calendar</title>
+    <style>
+        body {
+            background-color: #121212;
+            color: #d4d4d4;
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background-color: #1e1e1e;
+            padding: 20px 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            max-width: 100%;
+            overflow-x: auto;
+        }
+
+        .controls {
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 20px;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        input[type="datetime-local"], select {
+            background: #2d2d2d;
+            border: 1px solid #444;
+            color: #fff;
+            padding: 8px;
+            border-radius: 4px;
+            font-family: inherit;
+        }
+
+        button {
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: #2563eb;
+        }
+
+        button.active {
+            background-color: #10b981;
+        }
+
+        .terminal-output {
+            white-space: pre;
+            line-height: 1.5;
+            font-size: 16px;
+        }
+
+        /* ANSI Colors */
+        .c-green { color: #4ade80; }
+        .c-blue { color: #60a5fa; }
+        .c-red { color: #f87171; }
+        .c-purple { color: #c084fc; }
+        .c-dim { opacity: 0.4; }
+        .c-bold { font-weight: bold; }
+        .c-white { color: #ffffff; }
+
+        h1 { margin-top: 0; font-size: 1.5em; color: #fff; }
+        .description { font-size: 0.9em; color: #888; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>THE FRACTAL CALENDAR</h1>
+        <div class="description">A 6-Layer Base-8 Temporal Descent</div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="personal-anchor"><strong>Birth Date & Time:</strong></label>
+                <input type="datetime-local" id="personal-anchor">
+                
+                <label for="tz-offset"><strong>Birth Timezone:</strong></label>
+                <select id="tz-offset">
+                    <option value="-12:00">UTC-12:00</option>
+                    <option value="-11:00">UTC-11:00</option>
+                    <option value="-10:00">UTC-10:00 (Hawaii)</option>
+                    <option value="-09:00">UTC-09:00 (Alaska)</option>
+                    <option value="-08:00">UTC-08:00 (Pacific)</option>
+                    <option value="-07:00">UTC-07:00 (Mountain)</option>
+                    <option value="-06:00">UTC-06:00 (Central)</option>
+                    <option value="-05:00">UTC-05:00 (Eastern)</option>
+                    <option value="-04:00">UTC-04:00 (Atlantic)</option>
+                    <option value="-03:00">UTC-03:00 (South America)</option>
+                    <option value="-02:00">UTC-02:00</option>
+                    <option value="-01:00">UTC-01:00</option>
+                    <option value="+00:00">UTC+00:00 (GMT/UK)</option>
+                    <option value="+01:00">UTC+01:00 (Central Europe)</option>
+                    <option value="+02:00">UTC+02:00 (Eastern Europe)</option>
+                    <option value="+03:00">UTC+03:00 (Moscow/Arabia)</option>
+                    <option value="+03:30">UTC+03:30 (Iran)</option>
+                    <option value="+04:00">UTC+04:00 (Gulf)</option>
+                    <option value="+04:30">UTC+04:30 (Afghanistan)</option>
+                    <option value="+05:00">UTC+05:00 (Pakistan)</option>
+                    <option value="+05:30">UTC+05:30 (India)</option>
+                    <option value="+05:45">UTC+05:45 (Nepal)</option>
+                    <option value="+06:00">UTC+06:00 (Bangladesh)</option>
+                    <option value="+07:00">UTC+07:00 (SE Asia)</option>
+                    <option value="+08:00">UTC+08:00 (China/WA)</option>
+                    <option value="+09:00">UTC+09:00 (Japan/Korea)</option>
+                    <option value="+09:30">UTC+09:30 (Central Australia)</option>
+                    <option value="+10:00">UTC+10:00 (Eastern Australia)</option>
+                    <option value="+11:00">UTC+11:00</option>
+                    <option value="+12:00">UTC+12:00 (New Zealand)</option>
+                    <option value="+13:00">UTC+13:00</option>
+                    <option value="+14:00">UTC+14:00</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <button id="btn-watch" class="active" onclick="setMode('watch')">Watch Mode (Timeline)</button>
+                <button id="btn-clock" onclick="setMode('clock')">Clock Mode (Matrix)</button>
+            </div>
+        </div>
+
+        <div id="output" class="terminal-output"></div>
+    </div>
+
+    <script>
+        // Auto-select user's current local timezone offset on load
+        window.addEventListener('DOMContentLoaded', () => {
+            const offsetMinutes = new Date().getTimezoneOffset();
+            const sign = offsetMinutes > 0 ? "-" : "+"; // JS offset is flipped
+            const absOffset = Math.abs(offsetMinutes);
+            const hours = String(Math.floor(absOffset / 60)).padStart(2, '0');
+            const mins = String(absOffset % 60).padStart(2, '0');
+            const tzString = `${sign}${hours}:${mins}`;
+            
+            const tzSelect = document.getElementById('tz-offset');
+            for (let option of tzSelect.options) {
+                if (option.value === tzString) {
+                    option.selected = true;
+                    break;
+                }
+            }
+        });
+
+        // Data Structures
+        const TRIGRAMS = ["☰", "☱", "☲", "☳", "☴", "☵", "☶", "☷"];
+        const HEX_NAMES = [
+            "䷀ 1: Qian (The Creative)", "䷉ 10: Lu (Treading)", "䷌ 13: Tong Ren (Fellowship)", "䷘ 25: Wu Wang (Innocence)", "䷫ 44: Gou (Coming to Meet)", "䷅ 6: Song (Conflict)", "䷠ 33: Dun (Retreat)", "䷋ 12: Pi (Standstill)",
+            "䷪ 43: Guai (Breakthrough)", "䷹ 58: Dui (The Joyous)", "䷰ 49: Ge (Revolution)", "䷐ 17: Sui (Following)", "䷛ 28: Da Guo (Preponderance of the Great)", "䷮ 47: Kun (Oppression)", "䷞ 31: Xian (Influence)", "䷬ 45: Cui (Gathering Together)",
+            "䷍ 14: Da You (Great Possession)", "䷥ 38: Kui (Opposition)", "䷝ 30: Li (The Clinging)", "䷔ 21: Shi He (Biting Through)", "䷱ 50: Ding (The Caldron)", "䷿ 64: Wei Ji (Before Completion)", "䷷ 56: Lu (The Wanderer)", "䷢ 35: Jin (Progress)",
+            "䷡ 34: Da Zhuang (Great Power)", "䷵ 54: Gui Mei (Marrying Maiden)", "䷶ 55: Feng (Abundance)", "䷲ 51: Zhen (The Arousing)", "䷟ 32: Heng (Duration)", "䷧ 40: Xie (Deliverance)", "䷽ 62: Xiao Guo (Preponderance of the Small)", "䷏ 16: Yu (Enthusiasm)",
+            "䷈ 9: Xiao Xu (Small Taming)", "䷼ 61: Zhong Fu (Inner Truth)", "䷤ 37: Jia Ren (The Family)", "䷩ 42: Yi (Increase)", "䷸ 57: Xun (The Gentle)", "䷺ 59: Huan (Dispersion)", "䷴ 53: Jian (Development)", "䷓ 20: Guan (Contemplation)",
+            "䷄ 5: Xu (Waiting)", "䷻ 60: Jie (Limitation)", "䷾ 63: Ji Ji (After Completion)", "䷂ 3: Chun (Difficulty at Beginning)", "䷯ 48: Jing (The Well)", "䷜ 29: Kan (The Abysmal)", "䷦ 39: Jian (Obstruction)", "䷇ 8: Bi (Holding Together)",
+            "䷙ 26: Da Xu (Great Taming)", "䷨ 41: Sun (Decrease)", "䷕ 22: Bi (Grace)", "䷚ 27: Yi (Corners of the Mouth)", "䷑ 18: Gu (Repair)", "䷃ 4: Meng (Youthful Folly)", "䷳ 52: Gen (Keeping Still)", "䷖ 23: Po (Splitting Apart)",
+            "䷊ 11: Tai (Peace)", "䷒ 19: Lin (Approach)", "䷣ 36: Ming Yi (Darkening of the Light)", "䷗ 24: Fu (Return)", "䷭ 46: Sheng (Pushing Upward)", "䷆ 7: Shi (The Army)", "䷎ 15: Qian (Modesty)", "䷁ 2: Kun (The Receptive)"
+        ];
+        const HEX_SYMBOLS = HEX_NAMES.map(name => name.charAt(0));
+
+        // Universal Anchor (2000-12-21 00:00:00 UTC)
+        const ANCHOR_U_SEC = Math.floor(Date.UTC(2000, 11, 21, 0, 0, 0) / 1000);
+
+        // Cycle lengths
+        const SEC_PER_QS = 0.25;
+        const CYCLES = {
+            PICO: 30375 * SEC_PER_QS,
+            NANO: 30375 * 8 * SEC_PER_QS,
+            MICRO: 30375 * 64 * SEC_PER_QS,
+            MESO: 30375 * 512 * SEC_PER_QS,
+            MACRO: 30375 * 4096 * SEC_PER_QS,
+            AEON: 30375 * 32768 * SEC_PER_QS
+        };
+
+        // State variables
+        let isClockMode = false;
+
+        // Explicit Mode Toggle Logic
+        function setMode(mode) {
+            isClockMode = (mode === 'clock');
+            
+            if (isClockMode) {
+                document.getElementById('btn-clock').classList.add('active');
+                document.getElementById('btn-watch').classList.remove('active');
+            } else {
+                document.getElementById('btn-watch').classList.add('active');
+                document.getElementById('btn-clock').classList.remove('active');
+            }
+            render(); // Force immediate screen update
+        }
+
+        // Math Helpers
+        function getCyclePos(elapsed, cycleLen) {
+            let pos = elapsed % cycleLen;
+            if (pos < 0) pos += cycleLen;
+            return pos;
+        }
+
+        function getFractalIndex(timeInCycle, cycleLength) {
+            const segmentSize = cycleLength / 8;
+            return Math.floor(timeInCycle / segmentSize) % 8;
+        }
+
+        function getLayerHex(now, anchorU, anchorP, step) {
+            let diffU = now - anchorU;
+            let nU = Math.floor(diffU / step);
+            let uCur = ((nU % 8) + 8) % 8;
+            let tLastU = anchorU + nU * step;
+
+            let diffP = now - anchorP;
+            let nP = Math.floor(diffP / step);
+            let pCur = ((nP % 8) + 8) % 8;
+            let tLastP = anchorP + nP * step;
+
+            let tLast = Math.max(tLastU, tLastP);
+            let uPast = (tLast === tLastU) ? ((uCur + 7) % 8) : uCur;
+            let pPast = (tLast === tLastP) ? ((pCur + 7) % 8) : pCur;
+
+            let tNextU = anchorU + (nU + 1) * step;
+            let tNextP = anchorP + (nP + 1) * step;
+            let tNext = Math.min(tNextU, tNextP);
+
+            let uFut = (tNext === tNextU) ? ((uCur + 1) % 8) : uCur;
+            let pFut = (tNext === tNextP) ? ((pCur + 1) % 8) : pCur;
+
+            return { past: pPast * 8 + uPast, pres: pCur * 8 + uCur, fut: pFut * 8 + uFut };
+        }
+
+        function renderTimelineRow(idxP, idxU, title) {
+            let out = ` ${title.padEnd(13, ' ')} `;
+            for (let i = 0; i < 8; i++) {
+                if (i === idxP && i === idxU) {
+                    out += `<span class="c-purple">》[</span><span class="c-green">${TRIGRAMS[i]}</span><span class="c-purple">]《</span>`;
+                } else if (i === idxP) {
+                    out += ` <span class="c-blue">}(</span><span class="c-green">${TRIGRAMS[i]}</span><span class="c-blue">){</span> `;
+                } else if (i === idxU) {
+                    out += ` <span class="c-red">&gt;[</span><span class="c-green">${TRIGRAMS[i]}</span><span class="c-red">]&lt;</span> `;
+                } else {
+                    out += `   ${TRIGRAMS[i]}   `;
+                }
+            }
+            return out + "\n";
+        }
+
+        // Main Loop Engine
+        function render() {
+            const outElem = document.getElementById('output');
+            const NOW = Date.now() / 1000;
+            
+            // Get Personal Anchor Time and Timezone
+            let anchorPInput = document.getElementById('personal-anchor').value;
+            let tzOffset = document.getElementById('tz-offset').value;
+            let SEC_P = ANCHOR_U_SEC; 
+            
+            if (anchorPInput) {
+                // Manually construct ISO string to force exact absolute timezone
+                let isoDateStr = anchorPInput;
+                if (isoDateStr.split(':').length === 2) {
+                    isoDateStr += ":00"; // Ensure seconds exist
+                }
+                isoDateStr += tzOffset; // e.g., "2001-02-03T04:05:00-07:00"
+                
+                let parsedTime = new Date(isoDateStr).getTime();
+                if (!isNaN(parsedTime)) {
+                    SEC_P = Math.floor(parsedTime / 1000);
+                }
+            }
+
+            let outputHTML = "";
+
+            if (isClockMode) {
+                const stepNames = ["PICO", "NANO", "MICRO", "MESO", "MACRO", "AEON"];
+                stepNames.forEach(name => {
+                    const step = CYCLES[name] / 8;
+                    const hexInfo = getLayerHex(NOW, ANCHOR_U_SEC, SEC_P, step);
+                    outputHTML += `<span class="c-dim">${HEX_SYMBOLS[hexInfo.past]}</span>${HEX_SYMBOLS[hexInfo.pres]}<span class="c-dim">${HEX_SYMBOLS[hexInfo.fut]}</span>\n`;
+                });
+            } else {
+                let elapsedU = NOW - ANCHOR_U_SEC;
+                let elapsedP = NOW - SEC_P;
+
+                const getIdx = (elapsed, cycle) => getFractalIndex(getCyclePos(elapsed, cycle), cycle);
+
+                let aeonU = getIdx(elapsedU, CYCLES.AEON), aeonP = getIdx(elapsedP, CYCLES.AEON);
+                let macroU = getIdx(elapsedU, CYCLES.MACRO), macroP = getIdx(elapsedP, CYCLES.MACRO);
+                let mesoU = getIdx(elapsedU, CYCLES.MESO), mesoP = getIdx(elapsedP, CYCLES.MESO);
+                let microU = getIdx(elapsedU, CYCLES.MICRO), microP = getIdx(elapsedP, CYCLES.MICRO);
+                let nanoU = getIdx(elapsedU, CYCLES.NANO), nanoP = getIdx(elapsedP, CYCLES.NANO);
+                let picoU = getIdx(elapsedU, CYCLES.PICO), picoP = getIdx(elapsedP, CYCLES.PICO);
+
+                outputHTML += "===============================================================================\n";
+                outputHTML += "    LEGEND:  <span class=\"c-red\">&gt;[</span> <span class=\"c-green\"></span> <span class=\"c-red\">]&lt;</span> Universal/Fate   <span class=\"c-blue\">}(</span> <span class=\"c-green\"></span> <span class=\"c-blue\">){</span> Personal/Will   <span class=\"c-purple\">》[</span> <span class=\"c-green\"></span> <span class=\"c-purple\">]《</span> Alignment\n";
+                outputHTML += "===============================================================================\n";
+                
+                outputHTML += renderTimelineRow(aeonP, aeonU, "AEON  (7.88y)");
+                outputHTML += renderTimelineRow(macroP, macroU, "MACRO (360d)");
+                outputHTML += renderTimelineRow(mesoP, mesoU, "MESO  (45d)");
+                outputHTML += renderTimelineRow(microP, microU, "MICRO (5.6d)");
+                outputHTML += renderTimelineRow(nanoP, nanoU, "NANO  (16.8h)");
+                outputHTML += renderTimelineRow(picoP, picoU, "PICO  (2.1h)");
+                
+                outputHTML += "---\n";
+                outputHTML += " THE SPINE OF NOW (The Emergent Hexagrams):\n";
+                outputHTML += `  L5 (Shi)    : ${HEX_NAMES[picoP * 8 + picoU]}\n`;
+                outputHTML += `  L4 (Watch)  : ${HEX_NAMES[nanoP * 8 + nanoU]}\n`;
+                outputHTML += `  L3 (Pulse)  : ${HEX_NAMES[microP * 8 + microU]}\n`;
+                outputHTML += `  L2 (Phase)  : ${HEX_NAMES[mesoP * 8 + mesoU]}\n`;
+                outputHTML += `  L1 (Year)   : ${HEX_NAMES[macroP * 8 + macroU]}\n`;
+                outputHTML += `  L1 (Epoch)  : ${HEX_NAMES[aeonP * 8 + aeonU]}\n`;
+                outputHTML += "===============================================================================";
+            }
+
+            outElem.innerHTML = outputHTML;
+        }
+
+        render();
+        setInterval(render, 1000);
+    </script>
+</body>
+</html>
